@@ -1,0 +1,20 @@
+---
+paths:
+  - .claude/**
+  - .harness/**
+  - .mcp.json
+---
+
+# Manutenção do harness
+
+- **Documentação primeiro.** Antes de mudar gancho, permissão, agente ou skill, consultar a documentação oficial pelo servidor `context7`, biblioteca `/websites/code_claude`. A memória do modelo pode estar velha.
+- **A mudança vale na hora, na sessão que edita.** Escrever scripts e testes antes; `.claude/settings.json` por último.
+- **Código de saída dos ganchos:** decisão é sempre saída 0 com JSON. A saída 2 bloqueia a sessão sem explicar, e `python3` já sai com 2 quando o script não existe.
+- **Não valem na nuvem:** `allow` em `.claude/settings.json` e ganchos no cabeçalho de um agente. `.harness/bin/typecheck.py` recusa os dois.
+- **Chave ou evento novo em `.claude/settings.json`:** acrescentar em `ALLOWED_SETTINGS_KEYS` ou `HOOK_EVENTS`, no `.harness/bin/typecheck.py`.
+- **Funções comuns dos ganchos** ficam em `.claude/hooks/hooklib.py`.
+- **Quem faz commit é a sessão principal.** `builder` e `test-writer` não escrevem no git (commit, push, índice, ramo): o descarte de um REJECT devolve arquivos, não commits.
+- **Só a biblioteca padrão do Python nos scripts do harness.** `.harness/bin/lint.py` recusa módulo de fora em `.harness/` e `.claude/hooks/`.
+- **Teste com o Claude de verdade:** `claude -p "..." --model haiku --setting-sources project --max-turns <n>`, à mão. Cada chamada custa dinheiro; a suíte nunca faz isso.
+- **Teste automático:** `.harness/bin/verify.sh` roda um processo por arquivo, até 4 ao mesmo tempo (`HARNESS_TEST_JOBS=1` roda um de cada vez). Por isso nenhum teste depende de terminar em pouco tempo. Os arquivos ficam direto em `.harness/tests/`: a verificação falha se achar um teste numa subpasta, onde ele não rodaria. Cada arquivo cria os próprios registros em pasta temporária. O diário e a passagem de bastão de verdade mudam a cada sessão.
+- **Código de aplicação novo** entra como mais um passo em `.harness/bin/verify.sh`, no lugar marcado por um comentário.
