@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "delivery",
+  "stateFiles": [".harness/features.json", ".harness/progress.md", ".harness/failure-log.jsonl"],
+  "nodes": [
+    {"id": "plan", "type": "task", "dependsOn": [], "executor": "main"},
+    {"id": "implement", "type": "task", "dependsOn": ["plan"], "executor": "agent:builder"},
+    {"id": "write_tests", "type": "task", "dependsOn": ["plan"], "executor": "agent:test-writer"},
+    {
+      "id": "verify_loop", "type": "loop", "dependsOn": ["implement", "write_tests"], "executor": "main",
+      "command": "bash .harness/bin/verify.sh",
+      "maxAttempts": 8, "sameErrorLimit": 3, "oscillationWindow": 4,
+      "spendCap": {
+        "maxMinutes": 45,
+        "maxVerifySeconds": 300,
+        "agentMaxTurns": {"builder": 60, "test-writer": 60, "supervisor": 40}
+      },
+      "onFail": {"target": "implement", "maxRetries": 2}
+    },
+    {
+      "id": "fresh_evaluator", "type": "evaluator", "dependsOn": ["verify_loop"], "executor": "agent:supervisor",
+      "freshContext": true, "readOnly": true,
+      "onFail": {"target": "implement", "maxRetries": 2}
+    },
+    {"id": "release_gate", "type": "gate", "dependsOn": ["fresh_evaluator"], "approval": "human"}
+  ]
+}

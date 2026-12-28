@@ -1,0 +1,14 @@
+# Por que existem: estado local da máquina, preferências pessoais e segredos nunca entram no repositório.
+# O arquivo de exemplo das variáveis de ambiente chama-se env.example (sem ponto na frente).
+.harness/.state/
+.harness/operator.local.json
+.claude/settings.local.json
+.claude/abofles-memo.*
+CLAUDE.local.md
+__pycache__/
+*.pyc
+.env
+.env.*
+secrets/
+*.pem
+*.key

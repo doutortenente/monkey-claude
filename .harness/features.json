@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "features": [
+    {
+      "id": "F001",
+      "title": "Um único comando roda lint, formatos, grafo e testes",
+      "acceptance": [
+        "Todos os passos rodam mesmo depois de uma falha, e a última linha diz quais falharam.",
+        "O código de saída é 0 quando tudo passa e 1 quando algo falha; uma verificação dentro de outra é recusada."
+      ],
+      "check": "python3 -m unittest discover -s .harness/tests -p test_verify.py",
+      "passes": true
+    },
+    {
+      "id": "F002",
+      "title": "Lint e conferência de formatos apontam arquivo e linha",
+      "acceptance": [
+        "Erro de sintaxe, marca de conflito, módulo de fora e nome de arquivo secreto são apontados com arquivo e linha.",
+        "Cabeçalho, permissões e servidores fora do formato aceito são recusados com o motivo."
+      ],
+      "check": "python3 -m unittest discover -s .harness/tests -p test_format_checks.py",
+      "passes": true
+    },
+    {
+      "id": "F003",
+      "title": "Grafo de entrega válido, com avaliador e portão humano",
+      "acceptance": [
+        "O grafo do repositório é válido e mostra as etapas que podem rodar ao mesmo tempo.",
+        "Ciclo, volta sem limite, falta de avaliador ou falta de portão humano tornam o grafo inválido."
+      ],
+      "check": "python3 -m unittest discover -s .harness/tests -p test_graph.py",
+      "passes": true
+    },
+    {
+      "id": "F004",
+      "title": "Laço de correção com limite de tentativas, de erro repetido e de vaivém",
+      "acceptance": [
+        "O laço para na oitava tentativa, no terceiro erro igual seguido, no vaivém entre dois erros ou ao passar do tempo.",
+        "A volta para a etapa anterior é recusada quando o limite de repetições do grafo acaba."
+      ],
+      "check": "sh -c 'shift; for f; do python3 -m unittest discover -s .harness/tests -p $f || exit 1; done' arquivos -p test_loop_guard.py test_graph.py",
+      "passes": true
+    },
+    {
+      "id": "F005",
+      "title": "Foto da árvore e descarte do trabalho de um agente rejeitado",
+      "acceptance": [
+        "O descarte devolve os arquivos do escopo ao estado da foto e guarda uma cópia na quarentena.",
+        "O que está fora do escopo e o que já existia antes da foto ficam intactos."
+      ],
+      "check": "python3 -m unittest discover -s .harness/tests -p test_snapshot.py",
+      "passes": true
+    },
+    {
+      "id": "F006",
+      "title": "Verificação automática ao fim de cada resposta",
+      "acceptance": [
+        "Uma falha devolve o diagnóstico para correção, com o número da tentativa.",
+        "Quando um limite é atingido, o laço para, avisa o dono e registra uma linha no diário de falhas."
+      ],
+      "check": "python3 -m unittest discover -s .harness/tests -p test_stop_verify.py",
+      "passes": true
+    },
+    {
+      "id": "F007",
+      "title": "Veredito do supervisor registrado e cumprido por script",
+      "acceptance": [
+        "Um trabalho rejeitado vai para a quarentena, só dentro do escopo registrado.",
+        "Relatório sem a linha de veredito é devolvido uma vez; se continuar sem ela, fica registrado como desconhecido."
+      ],
+      "check": "python3 -m unittest discover -s .harness/tests -p test_supervisor_verdict.py",
+      "passes": true
+    },
+    {
+      "id": "F008",
+      "title": "Início de sessão mostra situação e passagem de bastão",
+      "acceptance": [
+        "A sessão começa com um resumo de até 40 linhas, com a situação atual.",
+        "Um arquivo de registro corrompido não impede o início da sessão."
+      ],
+      "check": "python3 -m unittest discover -s .harness/tests -p test_session_start.py",
+      "passes": true
+    },
+    {
+      "id": "F009",
+      "title": "Diário de falhas por camada",
+      "acceptance": [
+        "Cada falha vira uma linha com data, etapa, camada, resumo e ação.",
+        "Camada ou etapa desconhecida é recusada, e uma linha corrompida é apontada pelo número."
+      ],
+      "check": "python3 -m unittest discover -s .harness/tests -p test_failure_log.py",
+      "passes": true
+    },
+    {
+      "id": "F010",
+      "title": "Agentes com cabeçalho válido e limite de turnos",
+      "acceptance": [
+        "Quem constrói e quem avalia são agentes diferentes, e o avaliador não tem ferramenta de escrita.",
+        "O limite de turnos de cada agente é igual ao do grafo."
+      ],
+      "check": "python3 -m unittest discover -s .harness/tests -p test_agents.py",
+      "passes": true
+    },
+    {
+      "id": "F011",
+      "title": "Skills e comandos carregam e apontam para scripts reais",
+      "acceptance": [
+        "Cada skill tem nome igual ao da pasta e descrição com os gatilhos de uso.",
+        "Todo comando do harness citado existe de verdade."
+      ],
+      "check": "python3 -m unittest discover -s .harness/tests -p test_skills_commands.py",
+      "passes": true
+    },
+    {
+      "id": "F012",
+      "title": "Memória do projeto curta e completa",
+      "acceptance": [
+        "O CLAUDE.md fica abaixo de 4096 bytes e diz como verificar e onde ler a passagem de bastão.",
+        "Os caminhos citados existem, e os limites escritos em texto são iguais aos do grafo."
+      ],
+      "check": "python3 -m unittest discover -s .harness/tests -p test_memory.py",
+      "passes": true
+    },
+    {
+      "id": "F013",
+      "title": "Permissões e ganchos ligados",
+      "acceptance": [
+        "Os arquivos de segredo, o push forçado e o reset --hard estão negados nas permissões.",
+        "Cada gancho ligado aponta para um script que existe."
+      ],
+      "check": "python3 -m unittest discover -s .harness/tests -p test_settings.py",
+      "passes": true
+    }
+  ]
+}
