@@ -115,15 +115,6 @@ class SnapshotTest(unittest.TestCase):
         self.assertRegex(value, r"^[0-9a-f]{64}$")
         return value
 
-    def write_verdicts(self, *entries):
-        self.state.mkdir(exist_ok=True)
-        path = self.state / "verdicts.json"
-        path.write_text(json.dumps({"version": 1, "verdicts": [
-            {"label": label, "verdict": verdict, "layer": "none", "reason": "r", "at": "t",
-             "discarded": False, "agentId": "a", "fingerprint": mark} for label, verdict, mark in entries]}),
-            encoding="utf-8")
-        return path
-
     def files(self):
         """Every file of the repository outside .git, with its content."""
         return {p.relative_to(self.root).as_posix(): os.readlink(p) if p.is_symlink() else p.read_bytes()
@@ -190,38 +181,14 @@ class SnapshotTest(unittest.TestCase):
         self.ok("discard", "x")
         self.assertEqual(self.read("src/a.txt"), "a1\n")
 
-    def test_list_shows_labels_verdicts_and_tree_line(self):
-        self.assertEqual(self.ok("list"), ["sem fotos", "tree\t-\t-\t-\tsem aprovação"])
+    def test_list_shows_labels_scope_and_state(self):
+        self.assertEqual(self.ok("list"), ["sem fotos"])
         self.ok("take", "b", "--scope", "src")
         self.ok("take", "a", "--scope", "src", "docs/d.txt", now=NOW + 60)
         self.ok("discard", "b")
-        self.write_verdicts(("a", "FAIL", ""), ("a", "PASS", ""))
         self.assertEqual(self.ok("list"), [
-            "b\t2026-01-01T00:00:00Z\tsrc\t-\tdescartado",
-            "a\t2026-01-01T00:01:00Z\tdocs/d.txt,src\tPASS\tativo",
-            "tree\t-\t-\t-\tsem aprovação"])
-
-    def test_list_tree_approval(self):
-        mark = self.fingerprint()
-        approved = "tree\t-\t-\tPASS\taprovado para o conteúdo atual"
-        expired = "tree\t-\t-\tPASS\taprovação vencida"
-        for entries, line in (
-                ([("tree", "PASS", mark)], approved),
-                ([("tree", "FAIL", mark), ("a", "FAIL", mark), ("tree", "PASS", mark)], approved),
-                ([("tree", "PASS", mark), ("a", "PASS", mark)], approved),
-                ([("tree", "PASS", "0" * 64)], expired),
-                ([("tree", "PASS", mark), ("tree", "PASS", "0" * 64)], expired),
-                ([("tree", "PASS", mark), ("a", "FAIL", mark)], expired),
-                ([("tree", "PASS", mark), ("-", "UNKNOWN", mark)], expired),
-                ([("a", "REJECT", mark), ("tree", "PASS", mark)], expired),
-                ([("tree", "PASS", mark), ("tree", "FAIL", mark)], "tree\t-\t-\tFAIL\taprovação vencida"),
-                ([("tree", "FAIL", mark)], "tree\t-\t-\tFAIL\tsem aprovação")):
-            with self.subTest(entries=[entry[:2] for entry in entries]):
-                self.write_verdicts(*entries)
-                self.assertEqual(self.ok("list"), ["sem fotos", line])
-        self.write_verdicts(("tree", "PASS", mark))
-        self.write("src/a.txt", "a2\n")
-        self.assertEqual(self.ok("list")[-1], expired)
+            "b\t2026-01-01T00:00:00Z\tsrc\tdescartado",
+            "a\t2026-01-01T00:01:00Z\tdocs/d.txt,src\tativo"])
 
     # --- discard ---
 
@@ -436,12 +403,9 @@ class SnapshotTest(unittest.TestCase):
     def test_discard_takes_no_scope_option(self):
         self.ok("take", "x", "--scope", "src")
         self.write("src/a.txt", "a2\n")
-        self.write_verdicts(("x", "REJECT", "f"))
         self.assertEqual(self.snap("discard", "x", "--scope", "src/b.txt").returncode, 2)
         self.assertEqual(self.read("src/a.txt"), "a2\n")
-        self.assertEqual(self.ok("list")[0].split("\t")[-2:], ["REJECT", "ativo"])
-        verdicts = json.loads((self.state / "verdicts.json").read_text())["verdicts"]
-        self.assertFalse(verdicts[0]["discarded"])
+        self.assertEqual(self.ok("list")[0].split("\t")[-1], "ativo")
 
     def test_second_discard_refused(self):
         self.ok("take", "x", "--scope", "src")
@@ -483,18 +447,6 @@ class SnapshotTest(unittest.TestCase):
         self.assertTrue((self.root / "src/novo.txt").exists())
         self.assertFalse((self.state / "quarantine").exists())
 
-    def test_discard_marks_verdict(self):
-        self.ok("take", "x", "--scope", "src")
-        self.ok("take", "y", "--scope", "docs")
-        path = self.write_verdicts(("x", "REJECT", "f"), ("y", "REJECT", "f"), ("x", "REJECT", "f"))
-        self.ok("discard", "x")
-        entries = json.loads(path.read_text())["verdicts"]
-        self.assertEqual([entry["discarded"] for entry in entries], [False, False, True])
-        self.assertEqual(entries[2]["fingerprint"], "f")
-        path = self.write_verdicts(("y", "REJECT", "f"), ("y", "PASS", "f"))
-        self.ok("discard", "y")
-        self.assertEqual([e["discarded"] for e in json.loads(path.read_text())["verdicts"]], [False, False])
-
     def test_ledger_never_discarded(self):
         self.ok("take", "x", "--scope", ".harness")
         self.write(".harness/failure-log.jsonl", '{"linha": 1}\n')
@@ -525,15 +477,6 @@ class SnapshotTest(unittest.TestCase):
         self.ok("take", "x", "--scope", "src")
         self.assertEqual((path.parent / "x.json.corrupt-20260101T000000Z").read_text(), '{"label": "x", "tr')
         self.assertEqual(self.ok("changed", "x"), ["sem mudanças"])
-
-    def test_corrupt_verdicts_count_as_empty(self):
-        self.ok("take", "x", "--scope", "src")
-        path = self.state / "verdicts.json"
-        for content in ("{quebrado", '{"verdicts": "x"}', '{"verdicts": [1]}'):
-            path.write_text(content)
-            self.assertEqual(self.ok("list")[-1], "tree\t-\t-\t-\tsem aprovação")
-        self.ok("discard", "x")
-        self.assertEqual(path.read_text(), content)
 
     def test_no_dangerous_git_command_in_the_script(self):
         text = SCRIPT.read_text(encoding="utf-8")
@@ -583,7 +526,7 @@ class SnapshotTest(unittest.TestCase):
     def test_fingerprint_ignores_gitignored_and_state(self):
         before = self.fingerprint()
         self.write("src/x.log", "log\n")
-        self.write(".harness/.state/verdicts.json", "{}")
+        self.write(".harness/.state/last-pass.json", "{}")
         self.assertEqual(self.fingerprint(), before)
 
     def test_fingerprint_counts_untracked_file(self):
@@ -639,6 +582,10 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(done.stdout.splitlines(), expected, done.stderr)
         self.assertEqual(done.returncode, 1 if paths else 0)
 
+    def assert_filter_hides_change(self, path):
+        """What git would store equals the index, though the disk differs; `git status` may ignore filters."""
+        self.assertEqual(self.git("hash-object", path), self.git("rev-parse", f":{path}"))
+
     def test_delivered_clean_repository(self):
         script = self.write("src/run ção.sh", "echo\n")
         script.chmod(0o755)
@@ -671,7 +618,8 @@ class SnapshotTest(unittest.TestCase):
                 self.write("src/a.txt", "a2\n")
                 self.git("add", "-A")
                 self.git("commit", "-qm", "f", "--allow-empty")
-                self.assert_delivered("src/a.txt")
+                self.assert_filter_hides_change("src/a.txt")
+                self.assert_delivered("src/a.txt", hidden=False)
 
     def test_delivered_sees_filter_set_for_the_whole_machine(self):
         attributes = self.base / "attributes"
@@ -680,7 +628,8 @@ class SnapshotTest(unittest.TestCase):
         self.git("config", "filter.troca.clean", "sed s/a2/a1/")
         self.write("src/a.txt", "a2\n")
         self.git("add", "-A")
-        self.assert_delivered("src/a.txt")
+        self.assert_filter_hides_change("src/a.txt")
+        self.assert_delivered("src/a.txt", hidden=False)
 
     def test_delivered_accepts_eol_crlf_in_a_fresh_clone(self):
         self.write(".gitattributes", "*.bat text eol=crlf\n")

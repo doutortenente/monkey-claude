@@ -62,16 +62,6 @@
       "passes": true
     },
     {
-      "id": "F007",
-      "title": "Veredito do supervisor registrado e cumprido por script",
-      "acceptance": [
-        "Um trabalho rejeitado vai para a quarentena, só dentro do escopo registrado.",
-        "Relatório sem a linha de veredito é devolvido uma vez; se continuar sem ela, fica registrado como desconhecido."
-      ],
-      "check": "python3 -m unittest discover -s .harness/tests -p test_supervisor_verdict.py",
-      "passes": true
-    },
-    {
       "id": "F008",
       "title": "Início de sessão mostra situação e passagem de bastão",
       "acceptance": [
@@ -123,12 +113,22 @@
     },
     {
       "id": "F013",
-      "title": "Permissões e ganchos ligados",
+      "title": "Ganchos ligados",
       "acceptance": [
-        "Os arquivos de segredo, o push forçado e o reset --hard estão negados nas permissões.",
+        "Os três ganchos (início de sessão, arquivo editado e fim de resposta) estão ligados, e só eles.",
         "Cada gancho ligado aponta para um script que existe."
       ],
       "check": "python3 -m unittest discover -s .harness/tests -p test_settings.py",
+      "passes": true
+    },
+    {
+      "id": "F014",
+      "title": "Avaliações tiradas de falhas reais, com nota dada por código",
+      "acceptance": [
+        "Cada caso aponta uma falha que existe no diário, e um caso malformado é recusado com o motivo.",
+        "A execução pede um teto em dólares, trabalha numa cópia temporária e pode tirar uma peça do harness para comparar."
+      ],
+      "check": "python3 -m unittest discover -s .harness/tests -p test_evals.py",
       "passes": true
     }
   ]

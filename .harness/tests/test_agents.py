@@ -16,11 +16,13 @@ from typecheck import parse_frontmatter
 
 GENERATOR_TOOLS = {"Read", "Edit", "Write", "Bash", "Grep", "Glob"}
 EXPECTED = {
-    "builder": {"tools": GENERATOR_TOOLS, "model": "opus", "effort": "high", "color": "blue"},
-    "test-writer": {"tools": GENERATOR_TOOLS, "model": "opus", "effort": "high", "color": "green"},
+    "builder": {"tools": GENERATOR_TOOLS, "model": "opus", "effort": "high", "color": "blue",
+                "memory": "project"},
+    "test-writer": {"tools": GENERATOR_TOOLS, "model": "opus", "effort": "high", "color": "green",
+                    "memory": "project"},
     "supervisor": {"tools": {"Read", "Grep", "Glob", "Bash"}, "model": "opus", "effort": "medium", "color": "yellow"},
 }
-# The interface with .claude/hooks/supervisor_verdict.py.
+# The form the main session reads at the end of the report.
 VERDICT = re.compile(
     r"^VERDICT label=([A-Za-z0-9][A-Za-z0-9._-]{0,63}) result=(PASS|FAIL|REJECT) "
     r"layer=(prompt|context|harness|loop|graph|none) reason=(\S.*)$")
@@ -61,6 +63,13 @@ class AgentsTest(unittest.TestCase):
 
     def test_supervisor_has_no_write_tools(self):
         self.assertEqual(tools(self.agents["supervisor"][0]) & {"Edit", "Write", "NotebookEdit", "Agent"}, set())
+        # A memória liga Write e Edit no agente, mesmo fora da lista de tools.
+        self.assertNotIn("memory", self.agents["supervisor"][0])
+
+    def test_generators_name_their_memory_folder(self):
+        for name, (metadata, body) in self.agents.items():
+            with self.subTest(agent=name):
+                self.assertEqual("memory" in metadata, f"`.claude/agent-memory/{name}/`" in body)
 
     def test_generators_and_evaluator_are_different_agents(self):
         generators, evaluators = self.executors("task"), self.executors("evaluator")

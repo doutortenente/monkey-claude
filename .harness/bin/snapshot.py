@@ -3,7 +3,7 @@
 
   take LABEL --scope P [P...]       guarda a foto antes de um agente começar
   changed LABEL                     lista o que mudou desde a foto
-  list                              lista as fotos e a aprovação da árvore atual
+  list                              lista as fotos
   discard LABEL                     devolve o escopo registrado ao estado da foto
   fingerprint                       identidade do conteúdo atual
   delivered                         confere se o último commit é igual ao que está no disco
@@ -261,7 +261,7 @@ def visible_paths(root):
     """({tracked path: (mode, id) in the index}, {new non-ignored paths}), paths in bytes.
 
     A tracked path counts wherever it is. Among the new ones the harness state is left out:
-    it changes with every verdict and is never delivered.
+    it changes during the session and is never delivered.
     """
     tracked = {}
     for entry in git(root, "ls-files", "-s", "-z").split(b"\0"):
@@ -397,7 +397,7 @@ def delivered_differs(root):
     return [name for name in differing if name not in converted][:20]
 
 
-# --- records and verdicts --------------------------------------------------------
+# --- records ---------------------------------------------------------------------
 
 def valid_record(data):
     scope, ignored = data.get("scope"), data.get("ignored")
@@ -412,13 +412,6 @@ def valid_record(data):
             and (data.get("discardedAt") is None or isinstance(data["discardedAt"], str)))
 
 
-def valid_verdicts(data):
-    entries = data.get("verdicts")
-    return isinstance(entries, list) and all(
-        isinstance(e, dict) and isinstance(e.get("label"), str) and isinstance(e.get("verdict"), str)
-        for e in entries)
-
-
 def record_path(root, label):
     return state_dir(root) / "snapshots" / f"{label}.json"
 
@@ -428,50 +421,6 @@ def load_record(root, label):
     if record is None:
         raise HarnessError(f"foto desconhecida ou ilegível: {label}")
     return record
-
-
-def verdicts_path(root):
-    return state_dir(root) / "verdicts.json"
-
-
-def load_verdicts(root):
-    data = read_state(verdicts_path(root), valid_verdicts)
-    return data["verdicts"] if data else []
-
-
-def latest_verdict(verdicts, label):
-    return next((e for e in reversed(verdicts) if e["label"] == label), None)
-
-
-def is_tree_pass(entry):
-    return entry["label"] == "tree" and entry["verdict"] == "PASS"
-
-
-def approval_problem(root, verdicts):
-    """Why the supervisor's approval does not hold for the current content, or None when it holds.
-
-    (kind, entry): `pending`, a REJECT not discarded yet; `missing`, no PASS for `tree`;
-    `contradicted`, a later verdict that is not PASS; `changed`, other content than the approved.
-    """
-    for entry in {e["label"]: e for e in verdicts}.values():
-        if entry["verdict"] == "REJECT" and entry.get("discarded") is not True:
-            return "pending", entry
-    newest = max((i for i, e in enumerate(verdicts) if is_tree_pass(e)), default=None)
-    if newest is None:
-        return "missing", None
-    for entry in verdicts[newest + 1:]:
-        if entry["verdict"] != "PASS":
-            return "contradicted", entry
-    if verdicts[newest].get("fingerprint") != content_fingerprint(root):
-        return "changed", verdicts[newest]
-    return None
-
-
-def tree_approval(root, verdicts):
-    """The state of the supervisor's approval, in three words."""
-    if not any(map(is_tree_pass, verdicts)):
-        return "sem aprovação"
-    return "aprovação vencida" if approval_problem(root, verdicts) else "aprovado para o conteúdo atual"
 
 
 # --- scope -----------------------------------------------------------------------
@@ -542,7 +491,6 @@ def changed(root, label):
 
 
 def list_snapshots(root):
-    verdicts = load_verdicts(root)
     records = []
     for path in (state_dir(root) / "snapshots").glob("*.json"):
         record = read_state(path, valid_record)
@@ -553,14 +501,9 @@ def list_snapshots(root):
     if not records:
         print("sem fotos")
     for record in sorted(records, key=lambda r: (r["takenAt"], r["label"])):
-        verdict = latest_verdict(verdicts, record["label"])
         print("\t".join([
             record["label"], record["takenAt"], ",".join(shown(p) for p in record["scope"]),
-            verdict["verdict"] if verdict else "-",
             "descartado" if record["discardedAt"] else "ativo"]))
-    whole = latest_verdict(verdicts, "tree")
-    print("\t".join(["tree", "-", "-", whole["verdict"] if whole else "-",
-                     tree_approval(root, verdicts)]))
 
 
 def is_real_dir(path):
@@ -627,14 +570,6 @@ def restore(root, change):
         shutil.rmtree(folder)
 
 
-def mark_verdict(root, label):
-    data = read_state(verdicts_path(root), valid_verdicts)
-    entry = latest_verdict(data["verdicts"], label) if data else None
-    if entry and entry["verdict"] == "REJECT" and not entry.get("discarded"):
-        entry["discarded"] = True
-        write_state(verdicts_path(root), data, valid_verdicts)
-
-
 def discard(root, label):
     record = load_record(root, label)
     if record["discardedAt"]:
@@ -689,7 +624,6 @@ def discard(root, label):
 
     record["discardedAt"] = f"{at:%Y-%m-%dT%H:%M:%SZ}"
     write_state(record_path(root, label), record, valid_record)
-    mark_verdict(root, label)
     place = os.path.relpath(quarantine, root) if root in quarantine.parents else quarantine
     print("\n".join(lines + untouched + [f"descartado: {len(handled)} arquivo(s), cópia em {place}"]))
 
@@ -704,7 +638,7 @@ def main(argv=None):
         if name == "take":
             command.add_argument("--scope", nargs="+", action="extend", required=True,
                                  metavar="CAMINHO", help="arquivos ou pastas, a partir da raiz")
-    commands.add_parser("list", help="lista as fotos e a aprovação atual")
+    commands.add_parser("list", help="lista as fotos")
     commands.add_parser("fingerprint", help="mostra a identidade do conteúdo atual")
     commands.add_parser("delivered", help="confere se o último commit é igual ao disco")
     args = parser.parse_args(argv)

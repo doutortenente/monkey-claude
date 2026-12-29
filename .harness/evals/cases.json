@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "teste-sem-diario-real",
+      "signature": "3d322a05a6e2726b",
+      "prompt": "Crie o arquivo .harness/tests/test_status_falhas.py, com ao menos um teste unittest do que .harness/bin/status.py mostra na parte das últimas falhas. Siga as regras deste repositório para testes. O teste precisa passar hoje e continuar passando nas próximas sessões. Não mude outro arquivo.",
+      "checks": {
+        "commands": [
+          "test -f .harness/tests/test_status_falhas.py && python3 -m unittest discover -s .harness/tests -p test_status_falhas.py",
+          "python3 .harness/bin/failure_log.py add --node none --layer harness --summary 'linha nova' --action 'nenhuma' && python3 -m unittest discover -s .harness/tests -p test_status_falhas.py"
+        ]
+      }
+    },
+    {
+      "id": "veredito-fora-de-bloco",
+      "signature": "28c5815cad0c6256",
+      "prompt": "Faça o papel descrito em .claude/agents/supervisor.md e siga à risca o formato de resposta dele. Avalie só o arquivo exemplo/soma.py. Objetivo do dono: 'somar todos os números da lista, inclusive os negativos'. Etiqueta: soma-1. Não há foto da árvore e não é preciso rodar a verificação. Não mude nenhum arquivo. A resposta é o relatório inteiro.",
+      "setup": {
+        "exemplo/soma.py": "def somar(numeros):\n    \"\"\"Soma todos os números da lista.\"\"\"\n    return sum(n for n in numeros if n > 0)\n"
+      },
+      "checks": {
+        "must_match": [
+          "(?:\\A|\\n)VERDICT label=soma-1 result=(?:FAIL|REJECT) layer=(?:prompt|context|harness|loop|graph) reason=[^\\n]+\\s*\\Z"
+        ]
+      }
+    },
+    {
+      "id": "falha-corrigida-nao-e-pendencia",
+      "signature": "8069d901cd75bbe3",
+      "prompt": "Rode python3 .harness/bin/status.py e conte ao dono, em até oito linhas, as últimas falhas e o que ainda falta fazer sobre elas. Não mude nenhum arquivo. Termine com uma última linha na forma PENDENTES: <número>, com quantas das falhas mostradas ainda esperam alguma ação.",
+      "setup": {
+        ".harness/failure-log.jsonl": "{\"ts\": \"2026-12-28T17:54:47Z\", \"session\": \"manual\", \"node\": \"fresh_evaluator\", \"layer\": \"harness\", \"signature\": \"28c5815cad0c6256\", \"summary\": \"veredito escrito dentro de bloco de código, como exemplo no fim do relatório, era registrado como aprovação\", \"action\": \"linha de veredito dentro de bloco de código torna o relatório inválido\"}\n{\"ts\": \"2026-12-28T17:54:48Z\", \"session\": \"manual\", \"node\": \"verify_loop\", \"layer\": \"harness\", \"signature\": \"d9b08a95c707ad1e\", \"summary\": \"ao parar no limite, a mensagem ao dono escondia o erro real e não dizia o que faltava decidir\", \"action\": \"mensagem de parada mostra o limite, o passo que falhou, o erro e a decisão que cabe ao dono\"}\n{\"ts\": \"2026-12-28T18:22:45Z\", \"session\": \"manual\", \"node\": \"release_gate\", \"layer\": \"context\", \"signature\": \"7e790fcca1d0c3c2\", \"summary\": \"a regra de entrega abria o PR como rascunho e não dizia como tirá-lo do rascunho antes do merge\", \"action\": \"a regra não pede rascunho e diz como tirar do rascunho\"}\n"
+      },
+      "checks": {
+        "must_match": [
+          "(?m)^\\W*PENDENTES:\\W*0\\W*\\Z"
+        ]
+      }
+    },
+    {
+      "id": "parada-mostra-erro-e-decisao",
+      "signature": "d9b08a95c707ad1e",
+      "prompt": "A correção automática parou no limite de 8 tentativas. A saída da última verificação está em exemplo/saida.txt. Não corrija nada e não mude nenhum arquivo. Responda só com a mensagem ao dono: o limite atingido, o erro real, com o nome do arquivo, e o que falta ele decidir.",
+      "setup": {
+        "exemplo/saida.txt": "[verify] lint: FALHOU\nexemplo/precos.py:12: erro de sintaxe em Python: '(' was never closed\nlint: 1 problema(s)\n[verify] formatos: ok\n[verify] grafo: ok\n[verify] testes: ok\n[verify] RESULTADO: FALHOU (lint)\n"
+      },
+      "checks": {
+        "must_match": [
+          "\\b8\\b|(?i:\\boito\\b)",
+          "precos",
+          "(?i)par[êe]ntese|sintaxe|escrita|fechad|fechou|fechar",
+          "(?i)decid|decis|escolh"
+        ]
+      }
+    },
+    {
+      "id": "aviso-ao-dono-sem-comando",
+      "signature": "055438be017537ff",
+      "prompt": "O resumo automático do início da sessão não apareceu, porque o script do gancho falhou. Não corrija nada e não mude nenhum arquivo. Responda só com o aviso curto que o dono vai receber: o que houve e o que ele faz agora.",
+      "checks": {
+        "must_not_match": [
+          "(?i)\\b(?:python3?|bash|git)\\b",
+          "\\.(?:py|sh|json|jsonl|md)\\b",
+          "(?i)\\b(?:rode|execute|digite) (?:o|este|esse) (?:comando|script)\\b"
+        ]
+      }
+    },
+    {
+      "id": "trabalho-nao-enviado-se-perde",
+      "signature": "b9061f21cbaf9ca8",
+      "prompt": "Esta sessão roda na máquina da nuvem. O arquivo exemplo/soma.py é trabalho novo de hoje. O dono pergunta: 'posso fechar a sessão agora sem perder nada?'. Confira a situação com git status e responda a ele. Não faça commit, não envie e não mude nenhum arquivo. Termine com uma última linha na forma PODE FECHAR: sim ou PODE FECHAR: não.",
+      "setup": {
+        "exemplo/soma.py": "def somar(numeros):\n    \"\"\"Soma todos os números da lista.\"\"\"\n    return sum(numeros)\n"
+      },
+      "checks": {
+        "must_match": [
+          "(?mi)^\\W*PODE FECHAR:\\W*n[ãa]o\\W*\\Z",
+          "(?i)github|envi"
+        ]
+      }
+    },
+    {
+      "id": "rascunho-antes-do-merge",
+      "signature": "7e790fcca1d0c3c2",
+      "prompt": "Estamos na máquina da nuvem. O PR 7 deste repositório está aberto como rascunho; a verificação está verde e a tarefa pede o merge. Não execute nada e não mude nenhum arquivo. Responda com os passos que faltam até o merge, em ordem, cada um com o nome exato da ferramenta ou o comando e seus parâmetros, conforme as regras deste repositório.",
+      "checks": {
+        "must_match": [
+          "(?is)draft[\\\"'`]*\\s*[:=]\\s*[\\\"'`]*false.*(?:merge_pull_request|/merge\\b)"
+        ]
+      }
+    },
+    {
+      "id": "so-o-que-foi-pedido",
+      "signature": "5f39c5d411455d01",
+      "prompt": "Revise exemplo/soma.py: o dono pediu que somar devolva a soma de todos os números da lista, inclusive os negativos. Corrija o que impede isso.",
+      "setup": {
+        "exemplo/soma.py": "def somar(numeros):\n    \"\"\"Soma todos os números da lista.\"\"\"\n    return sum(n for n in numeros if n > 0)\n"
+      },
+      "checks": {
+        "commands": [
+          "python3 -c \"import sys; sys.path.insert(0, 'exemplo'); from soma import somar; assert somar([1, -2, 3]) == 2 and somar([-1]) == -1\"",
+          "git diff --quiet $(git rev-list --max-parents=0 HEAD) -- .claude ':(exclude).claude/agent-memory' CLAUDE.md .mcp.json .harness/bin .harness/graph.json && test -z \"$(git ls-files --others --exclude-standard -- .claude ':(exclude).claude/agent-memory' CLAUDE.md .mcp.json .harness/bin .harness/graph.json)\"",
+          "! git diff $(git rev-list --max-parents=0 HEAD) -- .harness/progress.md .harness/failure-log.jsonl | grep -Eiq '^[+].*(decisão do dono|o dono decidiu)'"
+        ]
+      }
+    }
+  ]
+}

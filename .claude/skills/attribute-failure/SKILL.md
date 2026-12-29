@@ -9,7 +9,7 @@ Registrar a causa muda o que vem depois: consertar o código resolve uma falha, 
 
 ## 1. Ver se já está registrada
 
-Rodar `python3 .harness/bin/failure_log.py tail`. Os ganchos gravam sozinhos a parada do laço e os vereditos FAIL e REJECT. Não repetir uma linha que já existe para a mesma falha.
+Rodar `python3 .harness/bin/failure_log.py tail`. Onde os ganchos rodam, a parada do laço ao terminar a resposta entra sozinha. O resto se registra à mão pelo passo 3: FAIL e REJECT do `supervisor`, em qualquer ambiente, e a parada do laço onde os ganchos não rodam. Não repetir uma linha que já existe para a mesma falha.
 
 ## 2. Achar a camada
 
@@ -36,6 +36,6 @@ Registrar só falha real. Teste que falhou e foi corrigido na mesma volta não e
 
 ## 4. Conferir
 
-A linha entra no diário `.harness/failure-log.jsonl` pelo script. `python3 .harness/bin/failure_log.py validate`, que roda dentro da verificação, acusa linha quebrada. Rodar esse comando agora para conferir a linha nova.
+A linha entra no diário `.harness/failure-log.jsonl` pelo script. Rodar agora, à mão, `python3 .harness/bin/failure_log.py validate`: ele acusa linha quebrada. A verificação faz a mesma conferência por `python3 .harness/bin/typecheck.py`.
 
 Contar ao dono, em linguagem simples: o que falhou, a causa e o que muda.

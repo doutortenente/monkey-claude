@@ -8,7 +8,7 @@
 4. Tarefa feita com agentes: agente `supervisor`, pedindo o veredito da etiqueta `tree` (a árvore inteira).
 5. Commit e `git push -u origin <ramo>`. Em seguida, `python3 .harness/bin/snapshot.py delivered` diz se o commit é igual ao disco.
 6. PR.
-7. Merge, quando a tarefa pede.
+7. Merge, só quando o dono pediu.
 
 ## Na nuvem
 

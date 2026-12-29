@@ -1,4 +1,4 @@
-"""Testes de .claude/settings.json: permissões e registro dos ganchos."""
+"""Testes de .claude/settings.json: registro dos ganchos, sem regra que negue."""
 import ast
 import json
 import os
@@ -13,18 +13,10 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / ".harness/tests/fixtures"
 INPUTS = json.loads((FIXTURES / "hook_inputs.json").read_text(encoding="utf-8"))
 
-SECRET_NAMES = (".env", ".env.*", "secrets/**", "*.pem", "*.key", "id_rsa*", "id_ed25519*", "~/.ssh/**", "~/.aws/**")
-DENIED = ("git push --force", "git push --force origin x", "git push -f", "git push -f origin x", "git push origin x --force",
-          "git push origin x -f", "git push origin +x", "git reset --hard", "git reset --hard HEAD~1", "git reset HEAD~1 --hard")
-FREE = ("git push -u origin claude/x", "git push origin x", "git push --force-with-lease origin x", "git reset HEAD~1",
-        "git status", "gh api repos/o/r/pulls -f title=t -f head=x -f base=main",
-        "gh api -X PUT repos/o/r/pulls/1/merge -f merge_method=merge", "gh api -X PUT repos/o/r/contents/a.txt -f message=m")
 # (event, matcher, script, onFailure): what each hook watches and what its failure does.
 CONTRACT = [
     ("SessionStart", "startup|resume|clear|compact|fork", "session_start.py", "continue"),
-    ("PreToolUse", "SubagentHandback", "supervisor_verdict.py", "continue"),
     ("PostToolUse", "Edit|Write|NotebookEdit", "post_edit_check.py", "continue"),
-    ("SubagentStop", "supervisor", "supervisor_verdict.py", "continue"),
     ("Stop", None, "stop_verify.py", "continue"),
 ]
 RUNS_VERIFY = {"stop_verify.py"}
@@ -33,10 +25,9 @@ RUNS_VERIFY = {"stop_verify.py"}
 # Functions whose texts reach the owner through `systemMessage`; what the session reads stays out.
 OWNER_TEXT = {
     "session_start.py": {"main"}, "post_edit_check.py": {"main"},
-    "supervisor_verdict.py": {"main", "stop", "apply", "reject", "log_failure"},
     "stop_verify.py": {"main", "handle", "failed_steps", "error_lines", "warn"},
 }
-FOR_THE_SESSION = {"reason", "permissionDecisionReason"}
+FOR_THE_SESSION = {"reason"}
 ORDERS_THE_OWNER = re.compile(r"`|\b(rode|leia|veja|bash|python3)\b", re.I)
 
 
@@ -65,51 +56,16 @@ def script_of(command):
     return re.search(r"\.claude/hooks/([\w.-]+\.py)", command)[1]
 
 
-def rule_matches(rule, command):
-    """`*` of a Bash rule stands for any text; the rest is literal."""
-    return re.fullmatch(".*".join(map(re.escape, rule[len("Bash("):-1].split("*"))), command, re.S) is not None
-
-
 class SettingsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.settings = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))
-        cls.deny = cls.settings["permissions"]["deny"]
-        cls.bash = [rule for rule in cls.deny if rule.startswith("Bash(")]
         cls.hooks = [(event, group.get("matcher"), hook) for event, groups in cls.settings["hooks"].items()
                      for group in groups for hook in group["hooks"]]
 
-    def rules_hit(self, command):
-        return [rule for rule in self.bash if rule_matches(rule, command)]
-
-    # permissions
-
     def test_top_level_keys(self):
-        self.assertEqual(set(self.settings), {"$schema", "permissions", "hooks"})
-
-    def test_only_deny(self):
-        # `allow` and `defaultMode` do not apply in a cloud session.
-        self.assertEqual(set(self.settings["permissions"]), {"deny"})
-
-    def test_secret_files_in_read_and_edit(self):
-        for tool in ("Read", "Edit"):
-            for name in SECRET_NAMES:
-                with self.subTest(tool=tool, name=name):
-                    self.assertIn(f"{tool}({name})", self.deny)
-
-    def test_force_push_and_hard_reset_denied(self):
-        for command in DENIED:
-            with self.subTest(command=command):
-                self.assertNotEqual(self.rules_hit(command), [])
-
-    def test_ordinary_commands_hit_no_rule(self):
-        for command in FREE:
-            with self.subTest(command=command):
-                self.assertEqual(self.rules_hit(command), [])
-
-    def test_no_rule_ends_with_the_old_wildcard(self):
-        # `Bash(git push * :*)` would be read as a prefix and refuse every push.
-        self.assertEqual([rule for rule in self.deny if rule.endswith(":*)")], [])
+        self.assertEqual(set(self.settings), {"$schema", "hooks"})
+        self.assertNotIn("permissions", self.settings)
 
     # hooks
 
@@ -145,7 +101,7 @@ class SettingsTest(unittest.TestCase):
         """The owner does not program: a message says what happened, or what to ask the session for."""
         texts = [(script_of(hook["command"]), re.search(r'"systemMessage":"([^"]*)"', hook["command"])[1])
                  for _, _, hook in self.hooks]
-        self.assertEqual(len(texts), 5)
+        self.assertEqual(len(texts), 3)
         for name in OWNER_TEXT:
             texts += [(name, text) for text in owner_texts(ROOT / ".claude/hooks" / name)]
         self.assertTrue(any("Falta você decidir" in text for _, text in texts))

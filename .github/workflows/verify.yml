@@ -1,0 +1,18 @@
+# Roda a verificação completa do repositório em cada PR e em cada envio ao ramo principal.
+name: Verificação
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: bash .harness/bin/verify.sh

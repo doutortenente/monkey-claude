@@ -7,9 +7,9 @@ paths:
 
 # Manutenção do harness
 
-- **Documentação primeiro.** Antes de mudar gancho, permissão, agente ou skill, consultar a documentação oficial pelo servidor `context7`, biblioteca `/websites/code_claude`. A memória do modelo pode estar velha.
+- **Documentação primeiro.** Antes de mudar gancho, permissão, agente ou skill, consultar a documentação oficial pelo servidor `context7`, biblioteca `/websites/code_claude`. Num Projeto do claude.ai, os servidores de `.mcp.json` não carregam: ler a página oficial com `curl -sSL https://code.claude.com/docs/en/<página>.md`. A memória do modelo pode estar velha.
 - **A mudança vale na hora, na sessão que edita.** Escrever scripts e testes antes; `.claude/settings.json` por último.
-- **Código de saída dos ganchos:** decisão é sempre saída 0 com JSON. A saída 2 bloqueia a sessão sem explicar, e `python3` já sai com 2 quando o script não existe.
+- **Código de saída dos ganchos:** decisão é sempre saída 0 com JSON. A saída 2 bloqueia só em alguns eventos (`PreToolUse`, `Stop` e `SubagentStop`, por exemplo); em `PostToolUse` e `SessionStart`, só mostra o erro. A tabela está em `hooks.md`, "Exit code 2 behavior per event". Cuidado: `python3` já sai com 2 quando o script não existe.
 - **Não valem na nuvem:** `allow` em `.claude/settings.json` e ganchos no cabeçalho de um agente. `.harness/bin/typecheck.py` recusa os dois.
 - **Chave ou evento novo em `.claude/settings.json`:** acrescentar em `ALLOWED_SETTINGS_KEYS` ou `HOOK_EVENTS`, no `.harness/bin/typecheck.py`.
 - **Funções comuns dos ganchos** ficam em `.claude/hooks/hooklib.py`.
