@@ -105,11 +105,11 @@ class StatusTest(unittest.TestCase):
         (state / "last-pass.json").write_text("{}", encoding="utf-8")
         before = self.status()[1]
         self.assertFalse([line for line in before if line.startswith("estado")], before)
-        (state / "verdicts.json").write_text("lixo{", encoding="utf-8")
+        (state / "loop-x.json").write_text("lixo{", encoding="utf-8")
         code, lines = self.status()
         self.assertEqual(code, 0)
         self.assertEqual([line for line in lines if line.startswith("estado")],
-                         ["estado: verdicts.json ilegível e ignorado; ele é refeito sozinho"])
+                         ["estado: loop-x.json ilegível e ignorado; ele é refeito sozinho"])
         self.assertNotIn("lixo", "\n".join(lines))
         for n in range(40):
             (state / f"loop-{n}.json").write_text("[]", encoding="utf-8")

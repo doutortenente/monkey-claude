@@ -7,7 +7,7 @@ description: "Passa o bastão: atualiza a situação e os recursos do projeto an
 
 A máquina da nuvem some depois da sessão. O que não foi enviado ao GitHub se perde.
 
-**Na entrega, esta skill vem antes do veredito `tree` do `supervisor`:** o passo 2 pode mudar `.harness/features.json`, e uma mudança depois da aprovação faz a aprovação vencer.
+**Na entrega, esta skill vem antes do veredito `tree` do `supervisor`:** o passo 2 pode mudar `.harness/features.json`, e o PASS vale só para o conteúdo que o `supervisor` avaliou.
 
 ## 1. Atualizar `.harness/progress.md`
 

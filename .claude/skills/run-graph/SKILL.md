@@ -26,6 +26,7 @@ O grafo fica em `.harness/graph.json`: a ordem das etapas, quem executa cada uma
    - Usar uma etiqueta nova a cada volta: `builder-1`, `builder-2`. Se a etiqueta já existe, usar o número seguinte.
    - Escolher o menor escopo que serve: num REJECT, tudo o que mudou dentro dele desde a foto sai.
    - Não editar arquivos do escopo enquanto o agente trabalha: essa edição sairia junto.
+   - Deixar `.claude/agent-memory/` fora do escopo: a memória dos agentes não sai num descarte. Depois de um REJECT, conferir à mão o que o agente guardou ali.
 
 4. **Onda 2.** Chamar `builder` e `test-writer` juntos, cada um com objetivo, critérios, escopo e etiqueta. Esperar os dois terminarem.
 
@@ -39,17 +40,17 @@ O grafo fica em `.harness/graph.json`: a ordem das etapas, quem executa cada uma
 
 6. **`fresh_evaluator`.** Chamar o `supervisor`, um agente novo a cada vez, com o objetivo literal, as etiquetas e os escopos. Não incluir a opinião da sessão nem o relato dos agentes. Ele dá um veredito por etiqueta. Quando tudo estiver pronto para entregar, pedir no mesmo relatório o veredito `tree`; nesse caso, fazer antes a parte (a) do passo 8.
 
-7. **Cumprir o veredito.**
+7. **Cumprir o veredito.** A sessão lê as linhas `VERDICT` do fim do relatório. Se faltar a linha de uma etiqueta, chamar um `supervisor` novo. FAIL e REJECT: registrar com a skill `attribute-failure`.
    - **PASS:** seguir.
    - **FAIL:** gastar uma volta com `python3 .harness/bin/loop_guard.py edge fresh_evaluator --run <id>`. A regra das saídas é a do passo 5. Na volta, repetir os passos 3 a 6.
-   - **REJECT:** é final, sem recurso. O gancho já mandou o trabalho para a quarentena. Conferir em `python3 .harness/bin/snapshot.py list` se a linha da etiqueta termina em `descartado`. Se terminar em `ativo` (sessão sem ganchos, ou falha), rodar `python3 .harness/bin/snapshot.py discard <etiqueta>`.
+   - **REJECT:** é final, sem recurso. Rodar `python3 .harness/bin/snapshot.py discard <etiqueta>`, que devolve o escopo ao estado da foto e guarda uma cópia na quarentena. Conferir em `python3 .harness/bin/snapshot.py list` se a linha da etiqueta termina em `descartado`.
    - Encerrar o agente rejeitado e nunca retomá-lo. Recomeçar exige agente novo, foto nova e uma volta de `edge fresh_evaluator`.
 
-8. **`release_gate`.** Com a verificação verde e o PASS do `supervisor`, entregar o que a tarefa pede, na ordem de `.claude/rules/delivery.md`:
+8. **`release_gate`.** Com a verificação verde e o PASS do `supervisor`, entregar na ordem de `.claude/rules/delivery.md`. A aprovação humana que o grafo pede (`approval: human`) é o próprio pedido do dono: vale sempre para o PR e, para o merge, só quando ele pediu. Não perguntar de novo.
    - (a) skill `handoff`, para os registros mudarem antes da avaliação, e `bash .harness/bin/verify.sh`;
-   - (b) veredito `tree` do `supervisor`; a última linha de `python3 .harness/bin/snapshot.py list` mostra se ele vale para o conteúdo atual;
+   - (b) veredito `tree` do `supervisor`; vale a linha `VERDICT label=tree` do relatório, só para o conteúdo avaliado. Se um arquivo mudou depois, pedir de novo;
    - (c) commit e push; `python3 .harness/bin/snapshot.py delivered` mostra se o commit é igual ao disco;
-   - (d) PR e, quando a tarefa pede, o merge.
+   - (d) PR e, se o dono pediu, o merge.
 
 ## Contar ao dono
 

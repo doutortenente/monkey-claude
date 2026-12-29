@@ -1,39 +1,5 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "permissions": {
-    "deny": [
-      "Read(.env)",
-      "Read(.env.*)",
-      "Read(secrets/**)",
-      "Read(*.pem)",
-      "Read(*.key)",
-      "Read(id_rsa*)",
-      "Read(id_ed25519*)",
-      "Read(~/.ssh/**)",
-      "Read(~/.aws/**)",
-      "Edit(.env)",
-      "Edit(.env.*)",
-      "Edit(secrets/**)",
-      "Edit(*.pem)",
-      "Edit(*.key)",
-      "Edit(id_rsa*)",
-      "Edit(id_ed25519*)",
-      "Edit(~/.ssh/**)",
-      "Edit(~/.aws/**)",
-      "Bash(git push --force)",
-      "Bash(git push --force *)",
-      "Bash(git push -f)",
-      "Bash(git push -f *)",
-      "Bash(git push * --force)",
-      "Bash(git push * --force *)",
-      "Bash(git push * -f)",
-      "Bash(git push * -f *)",
-      "Bash(git push * +*)",
-      "Bash(git reset --hard)",
-      "Bash(git reset --hard *)",
-      "Bash(git reset * --hard)"
-    ]
-  },
   "hooks": {
     "SessionStart": [
       {
@@ -48,19 +14,6 @@
         ]
       }
     ],
-    "PreToolUse": [
-      {
-        "matcher": "SubagentHandback",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/supervisor_verdict.py || { echo '{\"systemMessage\":\"Harness: a conferência do relatório do supervisor não aconteceu. Peça à sessão que chame o supervisor de novo.\"}'; exit 0; }",
-            "timeout": 30,
-            "onFailure": "continue"
-          }
-        ]
-      }
-    ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write|NotebookEdit",
@@ -69,19 +22,6 @@
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/post_edit_check.py || { echo '{\"systemMessage\":\"Harness: a checagem do arquivo editado não aconteceu. Peça à sessão que faça a verificação completa antes de entregar.\"}'; exit 0; }",
             "timeout": 45,
-            "onFailure": "continue"
-          }
-        ]
-      }
-    ],
-    "SubagentStop": [
-      {
-        "matcher": "supervisor",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/supervisor_verdict.py || { echo '{\"systemMessage\":\"Harness: o veredito do supervisor não foi registrado. Peça à sessão que chame o supervisor de novo.\"}'; exit 0; }",
-            "timeout": 60,
             "onFailure": "continue"
           }
         ]

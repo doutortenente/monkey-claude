@@ -31,16 +31,18 @@ HOOK_EVENTS = set(
 FEATURE_TYPES = {"id": str, "title": str, "acceptance": list, "check": str, "passes": bool}
 PROGRESS_SECTIONS = ["Agora", "Próximo", "Histórico"]
 PROGRESS_MAX_LINES = 200
+# Teto de description somada a when_to_use: https://code.claude.com/docs/en/skills
 DESCRIPTION_MAX = 1536
 AGENT_FIELDS = set(
     "name description tools disallowedTools model permissionMode maxTurns skills background "
-    "omitClaudeMd effort isolation color".split()
+    "omitClaudeMd effort isolation color autoCompactWindow memory initialPrompt mcpServers".split()
 )
+AGENT_MEMORY = ("user", "project", "local")
 COMMAND_FIELDS = set(
     "description when_to_use argument-hint arguments disable-model-invocation user-invocable "
-    "allowed-tools disallowed-tools model effort context agent".split()
+    "allowed-tools disallowed-tools model effort context agent background shell license compatibility".split()
 )
-SKILL_FIELDS = COMMAND_FIELDS | {"name"}
+SKILL_FIELDS = COMMAND_FIELDS | {"name", "paths"}
 HOOK_SCRIPT = re.compile(r"\.claude/hooks/[\w.-]+\.py")
 # Só a referência, sem valor padrão: ${VAR:-valor} poderia esconder um segredo.
 HEADER_REFERENCE = re.compile(r"(?:(?:Bearer|Basic) )?\$\{[A-Za-z_][A-Za-z0-9_]*\}")
@@ -279,6 +281,8 @@ def check_agent(root: Path, path: Path) -> list:
     problems.extend(check_fields(metadata, ("name", "description"), AGENT_FIELDS))
     if metadata.get("name") != path.stem:
         problems.append(f"name precisa ser igual ao nome do arquivo: {path.stem}")
+    if "memory" in metadata and metadata["memory"] not in AGENT_MEMORY:
+        problems.append(f"memory precisa ser {', '.join(AGENT_MEMORY[:-1])} ou {AGENT_MEMORY[-1]}")
     return problems
 
 
@@ -288,8 +292,8 @@ def check_skill(root: Path, path: Path) -> list:
     if metadata.get("name") != path.parent.name:
         problems.append(f"name precisa ser igual ao nome da pasta: {path.parent.name}")
     description = str(metadata.get("description") or "")
-    if len(description) > DESCRIPTION_MAX:
-        problems.append(f"description passa de {DESCRIPTION_MAX} caracteres")
+    if len(description) + len(str(metadata.get("when_to_use") or "")) > DESCRIPTION_MAX:
+        problems.append(f"description passa de {DESCRIPTION_MAX} caracteres, somada a when_to_use")
     if "<" in description or ">" in description:
         problems.append("description não pode ter < nem >")
     return problems

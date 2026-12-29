@@ -1,16 +1,12 @@
 {
   "samples": {
-    "PreToolUse_SubagentHandback": {"session_id": "sessao-1", "transcript_path": "/tmp/t.jsonl", "cwd": "/home/user/monkey-claude", "permission_mode": "default", "hook_event_name": "PreToolUse", "tool_name": "SubagentHandback", "tool_input": {"message": "Achados: nenhum.\nVERDICT label=tree result=PASS layer=none reason=tudo conferido"}, "tool_use_id": "toolu_3", "agent_id": "a1", "agent_type": "supervisor"},
     "PostToolUse_Write": {"session_id": "sessao-1", "transcript_path": "/tmp/t.jsonl", "cwd": "/home/user/monkey-claude", "permission_mode": "default", "hook_event_name": "PostToolUse", "tool_name": "Write", "tool_input": {"file_path": "/home/user/monkey-claude/nota.json", "content": "{}\n"}, "tool_response": {"filePath": "/home/user/monkey-claude/nota.json", "type": "create"}, "tool_use_id": "toolu_4"},
     "SessionStart": {"session_id": "sessao-1", "transcript_path": "/tmp/t.jsonl", "cwd": "/home/user/monkey-claude", "permission_mode": "default", "hook_event_name": "SessionStart", "source": "startup"},
-    "Stop": {"session_id": "sessao-1", "transcript_path": "/tmp/t.jsonl", "cwd": "/home/user/monkey-claude", "permission_mode": "default", "hook_event_name": "Stop", "stop_hook_active": false, "last_assistant_message": "Pronto.", "background_tasks": [], "session_crons": []},
-    "SubagentStop": {"session_id": "sessao-1", "transcript_path": "/tmp/t.jsonl", "cwd": "/home/user/monkey-claude", "permission_mode": "default", "hook_event_name": "SubagentStop", "stop_hook_active": false, "agent_id": "a1", "agent_type": "supervisor", "agent_transcript_path": "/tmp/t/subagents/agent-a1.jsonl", "last_assistant_message": "Achados: nenhum.\nVERDICT label=tree result=PASS layer=none reason=tudo conferido", "background_tasks": [], "session_crons": []}
+    "Stop": {"session_id": "sessao-1", "transcript_path": "/tmp/t.jsonl", "cwd": "/home/user/monkey-claude", "permission_mode": "default", "hook_event_name": "Stop", "stop_hook_active": false, "last_assistant_message": "Pronto.", "background_tasks": [], "session_crons": []}
   },
   "commands": {
-    "PreToolUse_SubagentHandback": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/supervisor_verdict.py || { echo '{\"systemMessage\":\"Harness: a conferência do relatório do supervisor não aconteceu. Peça à sessão que chame o supervisor de novo.\"}'; exit 0; }",
     "PostToolUse_Write": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/post_edit_check.py || { echo '{\"systemMessage\":\"Harness: a checagem do arquivo editado não aconteceu. Peça à sessão que faça a verificação completa antes de entregar.\"}'; exit 0; }",
     "SessionStart": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session_start.py || { echo '{\"systemMessage\":\"Harness: o resumo de início de sessão não apareceu. Peça à sessão que retome pela passagem de bastão.\"}'; exit 0; }",
-    "Stop": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop_verify.py || { echo '{\"systemMessage\":\"Harness: a verificação final não aconteceu. Peça à sessão que faça a verificação completa antes de entregar.\"}'; exit 0; }",
-    "SubagentStop": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/supervisor_verdict.py || { echo '{\"systemMessage\":\"Harness: o veredito do supervisor não foi registrado. Peça à sessão que chame o supervisor de novo.\"}'; exit 0; }"
+    "Stop": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop_verify.py || { echo '{\"systemMessage\":\"Harness: a verificação final não aconteceu. Peça à sessão que faça a verificação completa antes de entregar.\"}'; exit 0; }"
   }
 }

@@ -162,7 +162,7 @@ class LintTest(RepoTest):
         self.assert_problem("nao-existe.py:1: arquivo não encontrado", self.repo / "nao-existe.py")
 
     def test_tracked_state_or_cache_is_a_problem(self):
-        names = (".harness/.state/verdicts.json", "app/__pycache__/a.txt")
+        names = (".harness/.state/last-pass.json", "app/__pycache__/a.txt")
         self.write(".gitignore", ".harness/.state/\n__pycache__/\n")
         for name in names:
             self.write(name, "{}\n")
@@ -354,6 +354,38 @@ class TypecheckTest(RepoTest):
     def test_agent_hooks_rejected(self):
         self.write(".claude/agents/a.md", "---\nname: a\ndescription: x\nhooks: y\n---\n")
         self.assert_problem(".claude/agents/a.md: hooks no cabeçalho não roda na nuvem")
+
+    def test_agent_official_fields(self):
+        text = "---\nname: a\ndescription: x\n{}---\n"
+        fields = "autoCompactWindow: 100000\ninitialPrompt: Comece\nmcpServers:\n  - context7\n"
+        self.write(".claude/agents/a.md", text.format(fields))
+        self.assertEqual(self.run_script()[0], 0)
+        for scope in ("user", "project", "local"):
+            with self.subTest(scope=scope):
+                self.write(".claude/agents/a.md", text.format(f"memory: {scope}\n"))
+                self.assertEqual(self.run_script()[0], 0)
+        for scope in ("global", "Project", "true", ""):
+            with self.subTest(scope=scope):
+                self.write(".claude/agents/a.md", text.format(f"memory: {scope}\n"))
+                self.assert_problem(".claude/agents/a.md: memory precisa ser user, project ou local")
+
+    def test_skill_and_command_official_fields(self):
+        fields = "background: false\nshell: bash\nlicense: MIT\ncompatibility: Python 3\n"
+        skill = self.write(".claude/skills/s/SKILL.md",
+                           f"---\nname: s\ndescription: x\n{fields}paths:\n  - .harness/**\n---\n")
+        command = self.write(".claude/commands/c.md", f"---\ndescription: x\n{fields}---\n")
+        self.assertEqual(self.run_script(skill, command), (0, ["formatos: ok (2 arquivos)"]))
+        self.write(".claude/commands/c.md", "---\ndescription: x\npaths: src/a.py\n---\n")
+        self.assert_problem(".claude/commands/c.md: campo não aceito: paths", command)
+
+    def test_skill_description_and_when_to_use_share_the_limit(self):
+        def skill(description, when):
+            text = f"---\nname: s\ndescription: {'a' * description}\nwhen_to_use: {'b' * when}\n---\n"
+            return self.write(".claude/skills/s/SKILL.md", text)
+
+        self.assertEqual(self.run_script(skill(1000, 536))[0], 0)
+        self.assert_problem(".claude/skills/s/SKILL.md: description passa de", skill(1000, 537))
+        self.assert_problem(".claude/skills/s/SKILL.md: description passa de", skill(1, 1536))
 
     def test_skill_command_and_rule(self):
         self.write(".claude/skills/s/SKILL.md", '---\nname: s\ndescription: "a: b"\n---\n')

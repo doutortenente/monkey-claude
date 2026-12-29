@@ -20,6 +20,7 @@ Repositório com o harness do Claude Code (as verificações que cercam o agente
 - `python3 .harness/bin/status.py`: situação em até 30 linhas.
 - `python3 .harness/bin/graph.py validate`: confere o grafo de entrega (a ordem das etapas de uma tarefa).
 - Um arquivo de teste só: `python3 -m unittest discover -s .harness/tests -p test_graph.py`.
+- `python3 .harness/bin/evals.py validate`: confere as avaliações (tarefas de prova tiradas de falhas reais). `run` chama o Claude de verdade e custa dinheiro: só quando o dono pede.
 - Para o dono: `/harness-verify` e `/harness-status`, com o resultado explicado.
 
 Só Python 3 e bash, sem nada para instalar.
@@ -29,6 +30,9 @@ Só Python 3 e bash, sem nada para instalar.
 - `.harness/bin/`: scripts de verificação, limites, foto da árvore e diário.
 - `.harness/graph.json`: etapas da entrega e limites.
 - `.harness/progress.md`, `.harness/features.json`, `.harness/failure-log.jsonl`: passagem de bastão, recursos e diário de falhas.
+- `.harness/evals/`: casos das avaliações.
+- `REVIEW.md`: o que a revisão de PR aponta.
+- `.github/workflows/`: verificação em cada PR e resposta a `@claude` no GitHub.
 - `.claude/hooks/`: ganchos, scripts que o Claude Code chama sozinho para conferir.
 - `.claude/agents/`, `.claude/skills/`, `.claude/commands/`, `.claude/rules/`: agentes, roteiros, comandos do dono e regras.
 
@@ -36,19 +40,19 @@ Só Python 3 e bash, sem nada para instalar.
 
 - Se nenhum bloco `[harness] início de sessão` apareceu, ler `.harness/progress.md` e rodar `python3 .harness/bin/status.py`.
 - Ao fim, usar a skill `handoff`. A máquina da nuvem some: o que não foi enviado ao GitHub se perde.
-- Numa conversa dentro de um Projeto do claude.ai os ganchos não rodam: o que fazer à mão está em `.claude/rules/harness.md`.
+- Numa conversa dentro de um Projeto do claude.ai, ou numa sessão da nuvem com mais de um repositório, os ganchos não rodam: o que fazer à mão está em `.claude/rules/harness.md`.
 
 ## Trabalho
 
 - Tarefa com várias etapas: skill `run-graph`. Tarefa pequena: fazer direto.
 - Falha que parou o trabalho: skill `attribute-failure`.
+- Veredito do `supervisor`: a sessão principal lê, registra FAIL e REJECT e, num REJECT, descarta o trabalho.
 - Commit, PR e merge: `.claude/rules/delivery.md`.
 
 ## O que roda sozinho
 
 `.claude/settings.json` e `.claude/hooks/` cuidam disto, sem depender de memória:
 
-- Arquivos de segredo, push forçado e `git reset --hard`: negados nas permissões. O modelo de variáveis de ambiente se chama `env.example`, porque tudo que começa com `.env` é negado.
+- Resumo no início da sessão: `.claude/hooks/session_start.py`.
 - Verificação ao terminar cada resposta: `.claude/hooks/stop_verify.py`.
 - Lint e formato de cada arquivo editado: `.claude/hooks/post_edit_check.py`.
-- Veredito do supervisor: `.claude/hooks/supervisor_verdict.py` registra e, num REJECT, descarta o trabalho.
