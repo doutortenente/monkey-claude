@@ -17,6 +17,7 @@ Repositório com o harness do Claude Code (as verificações que cercam o agente
 ## Comandos
 
 - `bash .harness/bin/verify.sh`: roda tudo (lint, formatos, grafo e testes). Com `--quick`, sem os testes.
+- `bash .harness/bin/init.sh`: começo de sessão (ferramentas, autoteste rápido e situação).
 - `python3 .harness/bin/status.py`: situação em até 30 linhas.
 - `python3 .harness/bin/graph.py validate`: confere o grafo de entrega (a ordem das etapas de uma tarefa).
 - Um arquivo de teste só: `python3 -m unittest discover -s .harness/tests -p test_graph.py`.
@@ -38,13 +39,14 @@ Só Python 3 e bash, sem nada para instalar.
 
 ## Começo e fim de sessão
 
-- Se nenhum bloco `[harness] início de sessão` apareceu, ler `.harness/progress.md` e rodar `python3 .harness/bin/status.py`.
+- Se nenhum bloco `[harness] início de sessão` apareceu, rodar `bash .harness/bin/init.sh` e ler `.harness/progress.md`.
 - Ao fim, usar a skill `handoff`. A máquina da nuvem some: o que não foi enviado ao GitHub se perde.
 - Numa conversa dentro de um Projeto do claude.ai, ou numa sessão da nuvem com mais de um repositório, os ganchos não rodam: o que fazer à mão está em `.claude/rules/harness.md`.
 
 ## Trabalho
 
 - Tarefa com várias etapas: skill `run-graph`. Tarefa pequena: fazer direto.
+- Coisa que aparece na tela: skill `browser-test`.
 - Falha que parou o trabalho: skill `attribute-failure`.
 - Veredito do `supervisor`: a sessão principal lê, registra FAIL e REJECT e, num REJECT, descarta o trabalho.
 - Commit, PR e merge: `.claude/rules/delivery.md`.

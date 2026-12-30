@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / ".harness/bin"))
 
 from typecheck import parse_frontmatter
 
-SKILLS = {"run-graph", "attribute-failure", "handoff"}
+SKILLS = {"run-graph", "attribute-failure", "handoff", "browser-test"}
 COMMANDS = {"harness-verify", "harness-status"}
 BUNDLED = {"verify", "run", "debug", "loop"}
 SPAN = re.compile(r"`((?:bash|python3) \.harness/bin/[^`\n]+)`")

@@ -351,9 +351,17 @@ class TypecheckTest(RepoTest):
         self.write(".claude/agents/a.md", text.format("b", ""))
         self.assert_problem(".claude/agents/a.md: name precisa ser igual ao nome do arquivo: a")
 
-    def test_agent_hooks_rejected(self):
-        self.write(".claude/agents/a.md", "---\nname: a\ndescription: x\nhooks: y\n---\n")
-        self.assert_problem(".claude/agents/a.md: hooks no cabeçalho não roda na nuvem")
+    def test_map_fields_are_accepted(self):
+        hooks = ('hooks:\n  PreToolUse:\n    - matcher: "Bash"\n      hooks:\n        - type: command\n'
+                 '          command: "./a.sh"\n')
+        self.write(".claude/agents/a.md",
+                   f"---\nname: a\n{hooks}experimental:\n  cacheTtl: 1h\nmcpServers:\n  - x:\n      type: http\n"
+                   "description: x\n---\n")
+        self.write(".claude/skills/s/SKILL.md", f"---\nname: s\n{hooks}metadata: {{a: b}}\ndescription: x\n---\n")
+        self.write(".claude/commands/c.md", f"---\n{hooks}metadata:\n  a: b\ndescription: x\n---\n")
+        self.assertEqual(self.run_script()[0], 0)
+        self.write(".claude/agents/a.md", f"---\nname: a\n{hooks}description: x\nhook: y\n---\n")
+        self.assert_problem(".claude/agents/a.md: campo não aceito: hook")
 
     def test_agent_official_fields(self):
         text = "---\nname: a\ndescription: x\n{}---\n"
@@ -405,29 +413,39 @@ class TypecheckTest(RepoTest):
             with self.subTest(expected):
                 self.assert_problem(f"{name}: {expected}", self.write(name, text))
 
-    def test_settings_allow_rejected(self):
+    def test_settings_official_keys_are_accepted(self):
         self.write(".claude/hooks/a.py", "")
-        self.assertEqual(self.run_script(self.settings())[0], 0)
-        path = self.settings(permissions={"allow": ["Bash(ls)"]})
-        self.assert_problem(".claude/settings.json: permissions.allow não vale na sessão da nuvem", path)
-
-    def test_settings_unknown_key_names_the_fix(self):
-        self.write(".claude/hooks/a.py", "")
-        self.assert_problem(
-            ".claude/settings.json: chave não prevista: env; se ela for necessária, "
-            "acrescente-a em ALLOWED_SETTINGS_KEYS de .harness/bin/typecheck.py",
-            self.settings(env={}),
+        path = self.settings(
+            env={"A": "b"}, sandbox={"enabled": False},
+            permissions={"allow": ["Bash(ls)"], "defaultMode": "acceptEdits", "additionalDirectories": ["../a"]},
         )
+        self.assertEqual(self.run_script(path), (0, ["formatos: ok (1 arquivos)"]))
+
+    def test_settings_handler_types(self):
+        self.write(".claude/hooks/a.py", "")
+        for handler, missing in (
+            ({"type": "command", "command": "true"}, "command"), ({"type": "http", "url": "https://x"}, "url"),
+            ({"type": "mcp_tool", "server": "s", "tool": "t"}, "tool"), ({"type": "prompt", "prompt": "p"}, "prompt"),
+            ({"type": "agent", "prompt": "p"}, "prompt"),
+        ):
+            with self.subTest(handler["type"]):
+                hooks = {"PreToolUse": [{"hooks": [handler]}]}
+                self.assertEqual(self.run_script(self.settings(hooks=hooks))[0], 0)
+                del handler[missing]
+                self.assert_problem(f".claude/settings.json: hooks.PreToolUse: falta {missing}", self.settings(hooks=hooks))
+        hooks = {"Stop": [{"hooks": [{"type": "command", "command": "python3", "args": [".claude/hooks/b.py"]}]}]}
+        self.assert_problem(".claude/settings.json: hooks.Stop: o script .claude/hooks/b.py", self.settings(hooks=hooks))
 
     def test_settings_bad_rules_and_handlers(self):
         self.write(".claude/hooks/a.py", "")
         cases = (
             ({"permissions": {"deny": ["Write(.env)"]}}, "permissions.deny: use Edit(...)"),
             ({"permissions": {"deny": ["Read(a)", "Read(a)"]}}, "permissions.deny: regra repetida: Read(a)"),
-            ({"permissions": {"defaultMode": "auto"}}, "permissions.defaultMode não é aceito"),
-            ({"handler": {"type": "prompt"}}, "hooks.PreToolUse: type"),
+            ({"permissions": {"allow": "Bash(ls)"}}, "permissions.allow precisa ser uma lista"),
+            ({"handler": {"type": "script"}}, "hooks.PreToolUse: type"),
             ({"handler": {"timeout": True}}, "hooks.PreToolUse: timeout"),
             ({"handler": {"onFailure": "ignore"}}, "hooks.PreToolUse: onFailure"),
+            ({"handler": {"args": "a.py"}}, "hooks.PreToolUse: args"),
             ({"handler": {"command": ""}}, "hooks.PreToolUse: falta command"),
             ({"hooks": {"Stop": {}}}, "hooks.Stop: precisa ser uma lista"),
             ({"hooks": {"Stopp": []}}, "hooks.Stopp: evento desconhecido"),

@@ -4,6 +4,7 @@
 .harness/operator.local.json
 .claude/settings.local.json
 .claude/abofles-memo.*
+.claude/worktrees/
 CLAUDE.local.md
 __pycache__/
 *.pyc

@@ -96,7 +96,7 @@ class MemoryTest(unittest.TestCase):
     def test_cited_skills_commands_and_agents_exist(self):
         everything = "\n".join(self.files.values())
         skills = set(re.findall(r"skill `([\w-]+)`", everything, re.IGNORECASE))
-        self.assertEqual(skills, {"handoff", "run-graph", "attribute-failure"})
+        self.assertEqual(skills, {"handoff", "run-graph", "attribute-failure", "browser-test"})
         wanted = [f".claude/skills/{name}/SKILL.md" for name in skills]
         wanted += [f".claude/commands/{name}.md" for name in re.findall(r"`/(harness-[\w-]+)`", everything)]
         wanted += [f".claude/agents/{name}.md" for name in ("builder", "test-writer", "supervisor")]

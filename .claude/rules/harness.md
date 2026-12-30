@@ -15,6 +15,7 @@ Quando um limite para o laço, o trabalho para: contar ao dono o que foi tentado
 
 ## Vereditos e diário
 
+- O `supervisor` não tem as ferramentas de editar, mas tem o terminal, para rodar os testes. Pelo terminal daria para mudar arquivo: o "só lê" dele é instrução, não trava.
 - O `supervisor` termina o relatório com as linhas `VERDICT`. Quem lê e cumpre é a sessão principal, em qualquer ambiente.
 - Um REJECT é final: rodar `python3 .harness/bin/snapshot.py discard <etiqueta>`, que guarda uma cópia na quarentena. A etiqueta `tree` não tem foto: nela, um REJECT vale como FAIL.
 - FAIL e REJECT: a sessão registra à mão no diário.
@@ -24,6 +25,8 @@ Quando um limite para o laço, o trabalho para: contar ao dono o que foi tentado
 
 Numa conversa dentro de um Projeto do claude.ai, e numa sessão da nuvem com mais de um repositório, os ganchos de `.claude/settings.json` não rodam. Fazer à mão o que eles fariam:
 
+- ao começar: `bash .harness/bin/init.sh`, que mostra o mesmo resumo do gancho de início;
+- depois de editar um arquivo: `python3 .harness/bin/lint.py <arquivo>` e `python3 .harness/bin/typecheck.py <arquivo>`;
 - antes de terminar: `bash .harness/bin/verify.sh`;
 - depois de um laço parado: registrar com `python3 .harness/bin/failure_log.py add`.
 
