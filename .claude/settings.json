@@ -33,8 +33,7 @@
           {
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop_verify.py || { echo '{\"systemMessage\":\"Harness: a verificação final não aconteceu. Peça à sessão que faça a verificação completa antes de entregar.\"}'; exit 0; }",
-            "timeout": 330,
-            "onFailure": "continue"
+            "timeout": 330
           }
         ]
       }

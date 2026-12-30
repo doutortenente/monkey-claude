@@ -19,7 +19,7 @@ O resto é Nit, no máximo.
 - Número repetido na documentação é igual ao de `.harness/graph.json` ou ao do cabeçalho do agente.
 - Teste cria os próprios registros em pasta temporária e não lê o diário nem a passagem de bastão de verdade.
 - Nenhum teste chama o Claude de verdade: cada chamada custa dinheiro.
-- `.claude/settings.json` não usa `allow`, e nenhum agente tem ganchos no cabeçalho: não valem na nuvem.
+- `.claude/settings.json` não usa `allow`, e nenhum agente tem ganchos no cabeçalho: os dois só valem depois que alguém aceita a pasta, e na nuvem isso não acontece com o `allow`.
 
 ## Prova
 

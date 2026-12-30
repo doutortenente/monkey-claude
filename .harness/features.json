@@ -126,9 +126,19 @@
       "title": "Avaliações tiradas de falhas reais, com nota dada por código",
       "acceptance": [
         "Cada caso aponta uma falha que existe no diário, e um caso malformado é recusado com o motivo.",
-        "A execução pede um teto em dólares, trabalha numa cópia temporária e pode tirar uma peça do harness para comparar."
+        "A execução pede um teto aproximado em dólares, trabalha numa cópia temporária e pode tirar uma peça do harness para comparar."
       ],
       "check": "python3 -m unittest discover -s .harness/tests -p test_evals.py",
+      "passes": true
+    },
+    {
+      "id": "F015",
+      "title": "Começo de sessão num comando só",
+      "acceptance": [
+        "O comando mostra o navegador disponível, o autoteste rápido e a situação, a partir de qualquer pasta.",
+        "Programa que falta é dito pelo nome, com saída 1."
+      ],
+      "check": "python3 -m unittest discover -s .harness/tests -p test_init.py",
       "passes": true
     }
   ]

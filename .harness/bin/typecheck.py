@@ -16,9 +16,13 @@ from pathlib import Path
 import failure_log
 import graph
 
-# Chaves aceitas no primeiro nível de .claude/settings.json.
-ALLOWED_SETTINGS_KEYS = ("$schema", "permissions", "hooks")
-PERMISSION_KEYS = ("deny", "ask")
+# Listas de texto dentro de permissions; as outras chaves de lá têm outros formatos.
+PERMISSION_LISTS = ("allow", "deny", "ask", "additionalDirectories")
+# O campo obrigatório de cada tipo de gancho, da mesma página dos eventos.
+HANDLER_FIELDS = {
+    "command": ("command",), "http": ("url",), "mcp_tool": ("server", "tool"), "prompt": ("prompt",),
+    "agent": ("prompt",),
+}
 # Tabela de eventos de https://code.claude.com/docs/en/hooks. Um nome errado nunca dispararia.
 HOOK_EVENTS = set(
     "SessionStart Setup UserPromptSubmit UserPromptExpansion PreSkillShellCommand PreToolUse "
@@ -35,14 +39,18 @@ PROGRESS_MAX_LINES = 200
 DESCRIPTION_MAX = 1536
 AGENT_FIELDS = set(
     "name description tools disallowedTools model permissionMode maxTurns skills background "
-    "omitClaudeMd effort isolation color autoCompactWindow memory initialPrompt mcpServers".split()
+    "omitClaudeMd effort isolation color autoCompactWindow memory initialPrompt mcpServers hooks "
+    "experimental".split()
 )
 AGENT_MEMORY = ("user", "project", "local")
 COMMAND_FIELDS = set(
     "description when_to_use argument-hint arguments disable-model-invocation user-invocable "
-    "allowed-tools disallowed-tools model effort context agent background shell license compatibility".split()
+    "allowed-tools disallowed-tools model effort context agent background shell license compatibility "
+    "hooks metadata".split()
 )
 SKILL_FIELDS = COMMAND_FIELDS | {"name", "paths"}
+# Campos cujo valor é um mapa: o conteúdo de dentro não é conferido.
+MAP_FIELDS = ("hooks", "metadata", "experimental", "mcpServers")
 HOOK_SCRIPT = re.compile(r"\.claude/hooks/[\w.-]+\.py")
 # Só a referência, sem valor padrão: ${VAR:-valor} poderia esconder um segredo.
 HEADER_REFERENCE = re.compile(r"(?:(?:Bearer|Basic) )?\$\{[A-Za-z_][A-Za-z0-9_]*\}")
@@ -78,6 +86,7 @@ def parse_frontmatter(text: str) -> tuple:
 
     Aceita só uma parte do YAML: `chave: valor`, `chave:` seguida de linhas `  - item`,
     textos entre aspas, true/false e inteiros. Fora disso, ValueError com a linha.
+    O bloco recuado de um campo de MAP_FIELDS volta como texto, sem conferência.
     """
     lines = text.replace("\r\n", "\n").split("\n")
     if lines[0].rstrip() != "---":
@@ -89,6 +98,9 @@ def parse_frontmatter(text: str) -> tuple:
     for number, line in enumerate(lines[1:end], 2):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
+        if open_key in MAP_FIELDS and re.match(r"\s+\S|-\s", line):
+            metadata[open_key] = (metadata[open_key] or "") + line + "\n"
+            continue
         item = re.fullmatch(r"\s*-\s+(.*\S)\s*", line)
         pair = re.fullmatch(r"([A-Za-z_$][\w-]*):(?:\s+(.*?))?\s*", line)
         try:
@@ -98,7 +110,7 @@ def parse_frontmatter(text: str) -> tuple:
                 key, raw = pair[1], pair[2]
                 if key in metadata:
                     raise ValueError(f"chave repetida: {key}")
-                metadata[key] = parse_scalar(raw) if raw else None
+                metadata[key] = raw if raw and key in MAP_FIELDS else parse_scalar(raw) if raw else None
                 open_key = None if raw else key
             else:
                 raise ValueError("não entendi esta linha do cabeçalho")
@@ -176,11 +188,9 @@ def check_permissions(permissions) -> list:
         return ["permissions precisa ser um objeto"]
     problems = []
     for key, rules in permissions.items():
-        if key == "allow":
-            problems.append("permissions.allow não vale na sessão da nuvem; retire")
-        elif key not in PERMISSION_KEYS:
-            problems.append(f"permissions.{key} não é aceito; só deny e ask")
-        elif not isinstance(rules, list) or not all(is_text(rule) for rule in rules):
+        if key not in PERMISSION_LISTS:
+            continue
+        if not isinstance(rules, list) or not all(is_text(rule) for rule in rules):
             problems.append(f"permissions.{key} precisa ser uma lista de textos")
         else:
             repeated = sorted({rule for rule in rules if rules.count(rule) > 1})
@@ -195,15 +205,19 @@ def check_handler(root: Path, event: str, handler) -> list:
     if not isinstance(handler, dict):
         return [f"hooks.{event}: cada gancho precisa ser um objeto"]
     problems = []
-    if handler.get("type") != "command":
-        problems.append(f'hooks.{event}: type precisa ser "command"')
-    if type(handler.get("timeout")) is not int or handler["timeout"] < 1:
-        problems.append(f"hooks.{event}: timeout precisa ser um inteiro de segundos")
-    if handler.get("onFailure") not in ("block", "continue"):
+    kind = handler.get("type")
+    if kind not in HANDLER_FIELDS:
+        return [f"hooks.{event}: type precisa ser um destes: {', '.join(HANDLER_FIELDS)}"]
+    problems.extend(f"hooks.{event}: falta {key}" for key in HANDLER_FIELDS[kind] if not is_text(handler.get(key)))
+    timeout = handler.get("timeout", 1)
+    if type(timeout) not in (int, float) or timeout <= 0:
+        problems.append(f"hooks.{event}: timeout precisa ser um número de segundos maior que zero")
+    if handler.get("onFailure", "continue") not in ("block", "continue"):
         problems.append(f"hooks.{event}: onFailure precisa ser block ou continue")
-    command = handler.get("command")
-    if not is_text(command):
-        return problems + [f"hooks.{event}: falta command"]
+    args = handler.get("args", [])
+    if not isinstance(args, list) or not all(isinstance(arg, str) for arg in args):
+        return problems + [f"hooks.{event}: args precisa ser uma lista de textos"]
+    command = " ".join([str(handler.get("command", "")), *args])
     for script in sorted(set(HOOK_SCRIPT.findall(command))):
         if not (root / script).is_file():
             problems.append(f"hooks.{event}: o script {script} não existe")
@@ -214,11 +228,7 @@ def check_settings(root: Path, path: Path) -> list:
     data = graph.load(path)  # recusa chave repetida
     if not isinstance(data, dict):
         return ["precisa ser um objeto JSON"]
-    problems = [
-        f"chave não prevista: {key}; se ela for necessária, "
-        "acrescente-a em ALLOWED_SETTINGS_KEYS de .harness/bin/typecheck.py"
-        for key in data if key not in ALLOWED_SETTINGS_KEYS
-    ]
+    problems = []
     if not data.get("permissions") and not data.get("hooks"):
         problems.append("precisa ter permissions ou hooks com conteúdo; assim não protege nada")
     problems.extend(check_permissions(data.get("permissions", {})))
@@ -274,11 +284,7 @@ def check_fields(metadata: dict, required: tuple, allowed: set) -> list:
 
 def check_agent(root: Path, path: Path) -> list:
     metadata, _ = parse_frontmatter(path.read_text(encoding="utf-8"))
-    problems = []
-    if "hooks" in metadata:
-        problems.append("hooks no cabeçalho não roda na nuvem; use .claude/settings.json")
-        del metadata["hooks"]
-    problems.extend(check_fields(metadata, ("name", "description"), AGENT_FIELDS))
+    problems = check_fields(metadata, ("name", "description"), AGENT_FIELDS)
     if metadata.get("name") != path.stem:
         problems.append(f"name precisa ser igual ao nome do arquivo: {path.stem}")
     if "memory" in metadata and metadata["memory"] not in AGENT_MEMORY:

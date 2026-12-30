@@ -17,7 +17,8 @@ INPUTS = json.loads((FIXTURES / "hook_inputs.json").read_text(encoding="utf-8"))
 CONTRACT = [
     ("SessionStart", "startup|resume|clear|compact|fork", "session_start.py", "continue"),
     ("PostToolUse", "Edit|Write|NotebookEdit", "post_edit_check.py", "continue"),
-    ("Stop", None, "stop_verify.py", "continue"),
+    # Em Stop, a documentação diz que onFailure não tem efeito.
+    ("Stop", None, "stop_verify.py", None),
 ]
 RUNS_VERIFY = {"stop_verify.py"}
 
@@ -70,7 +71,7 @@ class SettingsTest(unittest.TestCase):
     # hooks
 
     def test_hook_block_equals_contract(self):
-        found = [(event, matcher, script_of(hook["command"]), hook["onFailure"]) for event, matcher, hook in self.hooks]
+        found = [(event, matcher, script_of(hook["command"]), hook.get("onFailure")) for event, matcher, hook in self.hooks]
         self.assertCountEqual(found, CONTRACT)
         self.assertEqual({hook["type"] for _, _, hook in self.hooks}, {"command"})
 

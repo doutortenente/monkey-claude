@@ -38,6 +38,8 @@ O grafo fica em `.harness/graph.json`: a ordem das etapas, quem executa cada uma
    - Saída 3: acabaram as voltas. Parar, registrar com a skill `attribute-failure` e contar ao dono o que foi tentado.
    - Saída 1: nó errado ou grafo com defeito. Consertar o comando; não seguir sem contagem.
 
+   Se algum critério de aceite aparece na tela, usar também a skill `browser-test` e guardar a foto como prova.
+
 6. **`fresh_evaluator`.** Chamar o `supervisor`, um agente novo a cada vez, com o objetivo literal, as etiquetas e os escopos. Não incluir a opinião da sessão nem o relato dos agentes. Ele dá um veredito por etiqueta. Quando tudo estiver pronto para entregar, pedir no mesmo relatório o veredito `tree`; nesse caso, fazer antes a parte (a) do passo 8.
 
 7. **Cumprir o veredito.** A sessão lê as linhas `VERDICT` do fim do relatório. Se faltar a linha de uma etiqueta, chamar um `supervisor` novo. FAIL e REJECT: registrar com a skill `attribute-failure`.
